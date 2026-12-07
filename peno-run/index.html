@@ -176,7 +176,7 @@ const SNOW=Array.from({length:160},()=>({x:Math.random(),y:Math.random(),v:.04+M
 const STARS=Array.from({length:60},()=>({x:Math.random(),y:Math.random()*.85,r:Math.random()<.2?2:1.2,ph:Math.random()*6}));
 const RIDGE=Array.from({length:46},(_,i)=>({x:i/45+(Math.random()-.5)*.02,h:.025+Math.random()*.045,w:.012+Math.random()*.015}));
 const TH={sky:LV[0].skyRGB.map(a=>a.slice()),snow:LV[0].snow,wind:0};
-const geo=()=>({hz:H*.33,base:H*.9,lw:Math.min(W*.27,H*.2)});
+const geo=()=>({hz:H*.33,base:H*.9,lw:Math.min(W/3,H*.24)}); // 3 lanes fill the screen width at Peño
 const sc=d=>F/(F+Math.max(-4,d));
 const proj=(lane,d,y=0)=>{const g=geo(),s=sc(d);return{x:W/2+lane*g.lw*s,y:g.hz+(g.base-g.hz)*s-y*g.lw*s,s}};
 const rgb=a=>`rgb(${a[0]|0},${a[1]|0},${a[2]|0})`;
