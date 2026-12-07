@@ -118,5 +118,17 @@
     "titleColor": "#39d353",
     "titleFont": "Chakra Petch",
     "button": "#f2a900"
+  },
+  {
+    "id": "paw-prix",
+    "title": "Paw Prix",
+    "href": "/paw-prix/",
+    "art": "art/paw-prix.svg",
+    "blurb": "Kimmy's idea: Peño, Phoebe, Tigger, Earnie, Sunshine and Jannet the Roomba race go-karts through the backyard, a snowy street and a lighthouse loop. Yarn balls, kibble spills and zoomies.",
+    "bg": "#ffcc33",
+    "ink": "#17213a",
+    "titleColor": "#e23b3b",
+    "titleFont": "Bowlby One",
+    "button": "#e23b3b"
   }
 ]
