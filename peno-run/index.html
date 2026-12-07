@@ -49,6 +49,14 @@ h1{font-size:clamp(38px,11vw,54px);text-align:center;color:var(--maroon);text-sh
 .stats b{display:block;font:22px "Luckiest Guy",sans-serif}
 .stats span{font-size:12px;color:var(--soft);font-weight:700}
 .verdict{font-weight:800;background:var(--gold);color:#2a1d1a;border-radius:12px;padding:10px;margin:8px 0}
+.pick{display:flex;gap:8px;justify-content:center;margin:8px 0 2px}
+.pick button{flex:1;max-width:150px;border:3px solid transparent;background:var(--bg);color:var(--ink);border-radius:14px;padding:6px 4px;cursor:pointer;font:800 14px Nunito,sans-serif;line-height:1.2}
+.pick button svg{width:52px;height:52px;display:block;margin:0 auto 2px}
+.pick button[aria-pressed=true]{border-color:var(--gold);background:light-dark(#fff6dc,#3a3020)}
+.pick button:disabled{cursor:default;opacity:.85}
+.pick button:disabled svg{filter:grayscale(1) brightness(.55)}
+.pick small{display:block;font-weight:700;font-size:11px;color:var(--soft)}
+.unlock{font-weight:800;background:#5f9a94;color:#fff;border-radius:12px;padding:10px;margin:8px 0}
 .how{font-size:15px;color:var(--soft);text-align:center;margin:10px 4px 0}
 .back{display:block;text-align:center;margin-top:10px;color:var(--maroon);font-weight:800}
 /* Full screen: the arena takes over the whole screen (real full screen where the browser allows it, otherwise this) */
@@ -75,8 +83,9 @@ body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-r
     <div class="ov on" id="intro"><div class="card">
       <svg class="face" id="pFace" viewBox="0 0 130 130" aria-label="Peño in his maroon hoodie"></svg>
       <h2>Walkies!</h2>
-      <p>Peño's out for his walk and the whole neighborhood is out to get him: bags, squirrels, an inflatable Santa, the neighbor's Roomba.</p>
-      <p>Reach <b>Level 3</b> and Kimmy spots him off his leash. Trips only slow him down then, but every stumble lets her catch up.</p>
+      <div class="pick" id="pick1"></div>
+      <p data-n>Peño's out for his walk and the whole neighborhood is out to get him: bags, squirrels, an inflatable Santa, the neighbor's Roomba.</p>
+      <p data-n>Reach <b>Level 3</b> and Kimmy spots him off his leash. Trips only slow him down then, but every stumble lets her catch up.</p>
       <p class="ctl">Swipe left/right: change lanes · Up: jump · Down: duck<br>Arrow keys work too. Grab the treats!</p>
       <button class="btn" id="go">Grab the leash</button>
     </div></div>
@@ -90,7 +99,9 @@ body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-r
       <p id="oWhy"></p>
       <div class="stats" id="oStats"></div>
       <div class="verdict" id="oVerdict"></div>
+      <div class="unlock" id="oUnlock" hidden></div>
       <div id="board"></div>
+      <div class="pick" id="pick2"></div>
       <button class="btn" id="again">One more walk</button>
     </div></div>
   </div>
@@ -106,14 +117,25 @@ let W=0,H=0,hudB=60;
 function size(){const r=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*r);cv.height=Math.round(H*r);ctx.setTransform(r,0,0,r,0,0);hudB=hudEl.offsetTop+hudEl.offsetHeight}
 new ResizeObserver(size).observe(cv);size();
 
-$('pFace').innerHTML=`<circle cx="65" cy="65" r="62" fill="#ffcf5a"/>
-<path d="M22 130 Q24 92 65 88 Q106 92 108 130Z" fill="#7d1d2c"/><path d="M42 92 Q65 112 88 92" stroke="#5a1220" stroke-width="5" fill="none"/>
-<path d="M30 44 Q18 70 30 86 Q44 72 42 48Z" fill="#8a4f2a"/><path d="M100 44 Q112 70 100 86 Q86 72 88 48Z" fill="#8a4f2a"/>
-<ellipse cx="65" cy="58" rx="30" ry="33" fill="#c9874a"/><ellipse cx="65" cy="78" rx="17" ry="14" fill="#3a2a22"/>
+/* ---------- Characters: Peño from the start, Phoebe unlocks at a best of 1,500 ---------- */
+const UNLOCK=1500;
+const CH={
+ peno:{id:'peno',name:'Peño',NAME:'PEÑO',girl:0,chub:1,fur:'#c9874a',ear:'#8a4f2a',muz:'#3a2a22',leg:'#b8763d',paw:'#c98d55',head:['#e4aa6e','#b5743c'],hood:['#b33d55','#7d1d2c','#4f0f1b'],band:'#4a0f19',collar:'#6a1625',hoodC:'#7d1d2c',hoodD:'#5a1220'},
+ phoebe:{id:'phoebe',name:'Phoebe',NAME:'PHOEBE',girl:1,chub:1.2,fur:'#d6a165',ear:'#9a6a3a',muz:'#f0dcc0',leg:'#c8925a',paw:'#e8c08e',head:['#ecc08a','#c48d52'],hood:['#8cc4be','#5f9a94','#2f5f5a'],band:'#2a4f4b',collar:'#4d8580',hoodC:'#5f9a94',hoodD:'#3f7570',blaze:1}
+};
+function faceSVG(c){return `<circle cx="65" cy="65" r="62" fill="#ffcf5a"/>
+<path d="M22 130 Q24 92 65 88 Q106 92 108 130Z" fill="${c.hoodC}"/><path d="M42 92 Q65 112 88 92" stroke="${c.hoodD}" stroke-width="5" fill="none"/>
+<path d="M30 44 Q18 70 30 86 Q44 72 42 48Z" fill="${c.ear}"/><path d="M100 44 Q112 70 100 86 Q86 72 88 48Z" fill="${c.ear}"/>
+<ellipse cx="65" cy="58" rx="${30*(c.girl?1.08:1)}" ry="33" fill="${c.fur}"/>${c.blaze?'<path d="M61 30 Q65 26 69 30 L71 62 Q65 66 59 62Z" fill="#fff8ec"/>':''}<ellipse cx="65" cy="78" rx="17" ry="14" fill="${c.muz}"/>
 <ellipse cx="65" cy="72" rx="8" ry="5.5" fill="#111"/><circle cx="52" cy="54" r="5" fill="#2a1a12"/><circle cx="78" cy="54" r="5" fill="#2a1a12"/>
 <circle cx="53.5" cy="52.5" r="1.6" fill="#fff"/><circle cx="79.5" cy="52.5" r="1.6" fill="#fff"/>
 <path d="M45 46 Q52 43 58 47 M72 47 Q78 43 85 46" stroke="#6b3a1c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-<text x="65" y="122" text-anchor="middle" font-family="Luckiest Guy,sans-serif" font-size="12" fill="#fff">PEÑO</text>`;
+<text x="65" y="122" text-anchor="middle" font-family="Luckiest Guy,sans-serif" font-size="${c.NAME.length>5?10:12}" fill="#fff">${c.NAME}</text>`}
+let charId='peno';try{charId=localStorage.getItem('penoChar')||'peno'}catch(e){}
+let CHR=CH[charId]||CH.peno;
+/* Swap names and pronouns in every line when Phoebe is running */
+function N(t){if(!t||!CHR.girl)return t;return t.replace(/PEÑO/g,'PHOEBE').replace(/Peño/g,'Phoebe').replace(/\b(he|she)\b/g,'she').replace(/\bHe\b/g,'She').replace(/\bhis\b/g,'her').replace(/\bHis\b/g,'Her').replace(/\bhim\b/g,'her').replace(/\bboy\b/g,'girl').replace(/\bBoy\b/g,'Girl')}
+
 
 /* ---------- Obstacles: h = low (jump), high (duck), full (change lanes). why = run-ending line, oops = stumble line during the chase ---------- */
 const OB={
@@ -188,7 +210,7 @@ function reset(){S={st:'ready',dist:0,road:0,speed:10,treats:0,sniffs:0,bonus:0,
   TH.sky=LV[0].skyRGB.map(a=>a.slice());TH.snow=LV[0].snow;TH.wind=0;hud()}
 const score=()=>Math.floor(S.dist)+Math.floor(S.bonus)+S.treats*10+S.sniffs*50;
 function hud(){$('hScore').textContent=score().toLocaleString();$('hTreats').textContent=S.treats;$('hLvl').textContent=S.lvl+1;$('hX').textContent=S.chase?'×2':'';$('hBest').textContent=best.toLocaleString()}
-function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1700)}
+function toast(s){const t=$('toast');t.textContent=N(s);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1700)}
 function puff(x,y,n,col,spd){for(let i=0;i<n;i++){const l=.4+Math.random()*.35;S.parts.push({x,y,vx:(Math.random()-.5)*spd,vy:-Math.random()*spd*.6,life:l,max:l,r:1.5+Math.random()*3,col})}}
 function floatText(x,y,txt,col,sz){S.parts.push({x,y,vx:0,vy:-45,life:.9,max:.9,txt,col,sz})}
 
@@ -230,14 +252,14 @@ function spawnRow(){const L=lvInfo(S.lvl),lanes=[-1,0,1].sort(()=>Math.random()-
   if(Math.random()<.6)for(let k=0;k<5;k++)S.items.push({k:'treat',lane:free,d:FAR+2+k*2.2});
   else if(Math.random()<.18)S.items.push({k:'hydrant',lane:free,d:FAR+4})}
 
-function levelUp(){S.lvl++;const L=lvInfo(S.lvl);S.banner={t:0,lv:S.lvl+1,name:L.name,sub:L.sub};sLevel();haptic(30);if(S.lvl>=2&&!S.chase)startChase()}
+function levelUp(){S.lvl++;const L=lvInfo(S.lvl);S.banner={t:0,lv:S.lvl+1,name:L.name,sub:N(L.sub)};sLevel();haptic(30);if(S.lvl>=2&&!S.chase)startChase()}
 function startChase(){S.chase=true;S.gap=1;S.kIn=0;S.kx=S.lx+.62;S.shoutT=1.5;setTimeout(()=>{if(S.st==='play')sWhistle()},500);setTimeout(()=>{if(S.st==='play')toast('Uh oh. Kimmy spotted Peño off his leash!')},3700)}
 function stumble(T){S.stum=.9;S.inv=1.3;S.hits++;S.gap-=T.h==='full'?.3:.2;S.shake=.35;sThud();haptic(70);
   toast(T.oops+' Kimmy is gaining!');for(let i=0;i<6;i++)puff(S.px,S.py-S.pu*.5,1,'#ffcf5a',120);
   S.shout=pick(GOTCHA);S.shoutLife=1.8;S.shoutT=3.5;if(S.gap<=0)caught()}
 function caught(){S.gap=0;S.st='dead';S.caught=true;S.why=pick(CAUGHT);S.shout='Gotcha! Bath time!';S.shoutLife=3;sCaught();haptic([60,40,60,40,200]);saveBest();hud();setTimeout(gameOver,1300)}
 function die(why){S.st='dead';S.why=why;sYelp();haptic([90,50,90,50,220]);saveBest();hud();setTimeout(gameOver,800)}
-function saveBest(){const s=score();if(s>best){best=s;try{localStorage.setItem('penoBest',best)}catch(e){}}}
+function saveBest(){const s=score();S.wasBest=best;if(s>best){best=s;try{localStorage.setItem('penoBest',best)}catch(e){}}}
 
 function update(dt){S.t+=dt;
   const L=lvInfo(S.lvl),k=Math.min(1,dt*.7);
@@ -379,7 +401,7 @@ function drawItem(it){const p=proj(it.lane,it.d),u=geo().lw*p.s;
   if(Math.sin(S.t*4)>0){ctx.fillStyle='#4dff88';ctx.font=`${Math.max(10,u*.16)}px "Luckiest Guy",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('SNIFF?',x,y-u*.6)}}
 
 /* ---------- Peño + Kimmy ---------- */
-function drawPeno(){const g=geo(),p=proj(S.lx,0),u=g.lw;
+function drawPeno(){const C=CHR,g=geo(),p=proj(S.lx,0),u=g.lw;
   let jy=0;if(S.jump>0){const t=1-S.jump/.62;jy=Math.sin(t*Math.PI)*u*.75}
   const play=S.st==='play',duck=S.duck>0,spook=S.st==='dead'&&!S.caught,sit=S.caught,stum=S.stum>0&&play;
   const x=p.x,base=p.y,bob=play&&S.jump<=0?Math.abs(Math.sin(S.run))*u*.04:0;
@@ -392,20 +414,20 @@ function drawPeno(){const g=geo(),p=proj(S.lx,0),u=g.lw;
   if(stum)ctx.rotate(Math.sin(S.stum*16)*.32*(S.stum/.9));
   const ph=S.run*1.6,run=play&&S.jump<=0&&!stum;
   for(const s of[-1,1]){const lift=run?Math.max(0,Math.sin(ph+(s>0?Math.PI:0)))*u*.07:0;
-    ctx.fillStyle='#b8763d';rr(s*u*.16-u*.05,-u*.17,u*.1,u*.17-lift,u*.04);ctx.fill();
-    ctx.fillStyle=lift>u*.02?'#3a2a22':'#c98d55';ell(s*u*.16,-lift,u*.055,u*.03);ctx.fill()}
-  const by=-u*.34*sh,bw=u*.31,bh=u*.28*sh;
-  const bg=ctx.createRadialGradient(-bw*.4,by-bh*.5,u*.02,0,by,bw*1.25);bg.addColorStop(0,'#b33d55');bg.addColorStop(.55,'#7d1d2c');bg.addColorStop(1,'#4f0f1b');
+    ctx.fillStyle=C.leg;rr(s*u*.16-u*.05,-u*.17,u*.1,u*.17-lift,u*.04);ctx.fill();
+    ctx.fillStyle=lift>u*.02?'#3a2a22':C.paw;ell(s*u*.16,-lift,u*.055,u*.03);ctx.fill()}
+  const by=-u*.34*sh,bw=u*.31*C.chub,bh=u*.28*sh;
+  const bg=ctx.createRadialGradient(-bw*.4,by-bh*.5,u*.02,0,by,bw*1.25);bg.addColorStop(0,C.hood[0]);bg.addColorStop(.55,C.hood[1]);bg.addColorStop(1,C.hood[2]);
   ctx.fillStyle=bg;ell(0,by,bw,bh);ctx.fill();
-  ctx.save();ell(0,by,bw,bh);ctx.clip();ctx.fillStyle='#4a0f19';ctx.fillRect(-bw,by+bh*.62,bw*2,bh);ctx.restore();
-  ctx.fillStyle='#fff';ctx.font=`${u*.095}px "Luckiest Guy",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PEÑO',0,by-bh*.12);
-  ctx.fillStyle='#6a1625';ell(0,hy+u*.13,u*.21,u*.09);ctx.fill();ctx.strokeStyle='#4a0f19';ctx.lineWidth=u*.02;ctx.beginPath();ctx.ellipse(0,hy+u*.13,u*.14,u*.05,0,Math.PI*.1,Math.PI*.9);ctx.stroke();
+  ctx.save();ell(0,by,bw,bh);ctx.clip();ctx.fillStyle=C.band;ctx.fillRect(-bw,by+bh*.62,bw*2,bh);ctx.restore();
+  ctx.fillStyle='#fff';ctx.font=`${u*(C.NAME.length>5?.075:.095)}px "Luckiest Guy",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(C.NAME,0,by-bh*.12);
+  ctx.fillStyle=C.collar;ell(0,hy+u*.13,u*.21,u*.09);ctx.fill();ctx.strokeStyle=C.band;ctx.lineWidth=u*.02;ctx.beginPath();ctx.ellipse(0,hy+u*.13,u*.14,u*.05,0,Math.PI*.1,Math.PI*.9);ctx.stroke();
   const flat=S.scared*u*.08;
-  for(const s of[-1,1]){const flap=run?Math.sin(ph+s)*.25:0;ctx.fillStyle='#8a4f2a';ell(s*(u*.16+flat*.6),hy+u*.04+flat*.4,u*.07,u*.13-flat*.3,s*(.45+S.scared*.6)+flap);ctx.fill()}
-  const hg=ctx.createRadialGradient(-u*.05,hy-u*.07,u*.01,0,hy,u*.18);hg.addColorStop(0,'#e4aa6e');hg.addColorStop(1,'#b5743c');ctx.fillStyle=hg;ell(0,hy,u*.17,u*.16);ctx.fill();
+  for(const s of[-1,1]){const flap=run?Math.sin(ph+s)*.25:0;ctx.fillStyle=C.ear;ell(s*(u*.16+flat*.6),hy+u*.04+flat*.4,u*.07,u*.13-flat*.3,s*(.45+S.scared*.6)+flap);ctx.fill()}
+  const hg=ctx.createRadialGradient(-u*.05,hy-u*.07,u*.01,0,hy,u*.18);hg.addColorStop(0,C.head[0]);hg.addColorStop(1,C.head[1]);ctx.fillStyle=hg;ell(0,hy,u*.17,u*.16);ctx.fill();
   ctx.strokeStyle='rgba(120,70,30,.5)';ctx.lineWidth=u*.015;ctx.beginPath();ctx.moveTo(-u*.03,hy-u*.15);ctx.quadraticCurveTo(0,hy-u*.19,u*.03,hy-u*.15);ctx.stroke();
   const wag=Math.sin(S.t*(spook?2:sit?6:14))*u*.12,tuck=S.scared>.5||spook;
-  ctx.strokeStyle='#c9874a';ctx.lineWidth=u*.07;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(u*.03,by+bh*.45);
+  ctx.strokeStyle=C.fur;ctx.lineWidth=u*.07;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(u*.03,by+bh*.45);
   if(tuck)ctx.quadraticCurveTo(wag*.3,by+bh*.9,wag*.4,-u*.03);else ctx.quadraticCurveTo(bw*.95+wag*.4,by+bh*.25,bw*.8+wag,by-bh*.55);ctx.stroke();
   if(stum){ctx.fillStyle='#ffcf5a';for(let i=0;i<3;i++){const a=S.t*7+i*2.1;star(Math.cos(a)*u*.26,hy-u*.22+Math.sin(a)*u*.06,u*.05)}}
   ctx.restore();
@@ -494,19 +516,29 @@ function draw(){const g=geo(),w=W,h=H;
   const vg=ctx.createRadialGradient(w/2,h*.55,Math.min(w,h)*.38,w/2,h*.55,Math.max(w,h)*.85);vg.addColorStop(0,'rgba(10,8,20,0)');vg.addColorStop(1,'rgba(10,8,20,.5)');ctx.fillStyle=vg;ctx.fillRect(-20,-20,w+40,h+40);
   if(S.chase&&S.st==='play'&&S.gap<.3){const k=(.3-S.gap)/.3*(.55+.45*Math.sin(S.t*10));const rv=ctx.createRadialGradient(w/2,h*.55,Math.min(w,h)*.3,w/2,h*.55,Math.max(w,h)*.8);rv.addColorStop(0,'rgba(220,20,50,0)');rv.addColorStop(1,`rgba(220,20,50,${.5*k})`);ctx.fillStyle=rv;ctx.fillRect(-20,-20,w+40,h+40)}
   ctx.restore();
-  if(S.chase&&S.kHead&&S.shoutLife>0&&S.shout)bubble(S.shout,S.kHead.x,S.kHead.y);
+  if(S.chase&&S.kHead&&S.shoutLife>0&&S.shout)bubble(N(S.shout),S.kHead.x,S.kHead.y);
   if(S.chase)drawGap();
   if(S.banner)drawBanner()}
 
 function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(W&&S){if(!S.paused)update(dt);draw()}requestAnimationFrame(loop)}
-function start(){audio();if(!isFS())enterFS();reset();S.st='play';S.banner={t:0,lv:1,name:LV[0].name,sub:LV[0].sub};$('intro').classList.remove('on');$('over').classList.remove('on');$('pause').classList.remove('on')}
-function gameOver(){const sc0=score();$('oTitle').textContent=S.caught?'Leashed!':'Spooked!';$('oWhy').textContent=S.why;
+function start(){audio();if(!isFS())enterFS();reset();S.st='play';S.banner={t:0,lv:1,name:LV[0].name,sub:N(LV[0].sub)};$('intro').classList.remove('on');$('over').classList.remove('on');$('pause').classList.remove('on')}
+function gameOver(){const sc0=score();$('oTitle').textContent=S.caught?'Leashed!':'Spooked!';$('oWhy').textContent=N(S.why);
   $('oStats').innerHTML=[[sc0.toLocaleString(),'Score'],[S.treats,'Treats'],[S.lvl+1,'Level']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
-  $('oVerdict').textContent=sc0<300?'Couch Potato. Peño would like to go home now.':sc0<900?'Good Boy. Solid walk. Several barks.':sc0<1800?'Very Good Boy. The neighborhood respects him.':sc0<3500?'Goodest Boy in the Neighborhood. Squirrels fear him (they don\'t).':'Legend of the Leash. Kimmy is still catching her breath.';
-  if(window.Arcade)Arcade.board($('board'),'peno-run',sc0,S.treats+' treats · level '+(S.lvl+1),sc0.toLocaleString());
-  $('over').classList.add('on')}
+  $('oVerdict').textContent=N(sc0<300?'Couch Potato. Peño would like to go home now.':sc0<900?'Good Boy. Solid walk. Several barks.':sc0<1800?'Very Good Boy. The neighborhood respects him.':sc0<3500?'Goodest Boy in the Neighborhood. Squirrels fear him (they don\'t).':'Legend of the Leash. Kimmy is still catching her breath.');
+  if(window.Arcade)Arcade.board($('board'),'peno-run',sc0,S.treats+' treats · level '+(S.lvl+1)+(CHR.girl?' · as Phoebe':''),sc0.toLocaleString());
+  const newly=S.wasBest<UNLOCK&&best>=UNLOCK,u=$('oUnlock');u.hidden=!newly;
+  if(newly)u.textContent='🎉 Phoebe unlocked! She heard all the barking from the window and wants a turn. Pick her below.';
+  renderPick();$('over').classList.add('on')}
+function renderPick(){const open=best>=UNLOCK;if(!open&&charId!=='peno')setChar('peno',1);
+  const btn=c=>{const lock=c.id==='phoebe'&&!open,on=c.id===charId;
+    return `<button type="button" data-c="${c.id}" aria-pressed="${on}" ${lock?'disabled':''}><svg viewBox="0 0 130 130" aria-hidden="true">${faceSVG(c)}</svg>${lock?'🔒 ':''}${c.name}${lock?`<small>Best of ${UNLOCK.toLocaleString()} unlocks her</small>`:''}</button>`};
+  for(const id of['pick1','pick2'])$(id).innerHTML=btn(CH.peno)+btn(CH.phoebe);
+  $('pFace').innerHTML=faceSVG(CHR);$('pFace').setAttribute('aria-label',CHR.name+(CHR.girl?' in her teal hoodie':' in his maroon hoodie'));
+  document.querySelectorAll('[data-n]').forEach(el=>{el.dataset.o??=el.innerHTML;el.innerHTML=N(el.dataset.o)})}
+function setChar(id,quiet){charId=id;CHR=CH[id];try{localStorage.setItem('penoChar',id)}catch(e){}if(!quiet)renderPick()}
+document.addEventListener('click',e=>{const b=e.target.closest('.pick button');if(b&&!b.disabled){audio();sSwish();setChar(b.dataset.c)}});
 $('go').addEventListener('click',start);$('again').addEventListener('click',start);
-reset();requestAnimationFrame(loop);
+renderPick();reset();requestAnimationFrame(loop);
 window.__peno={get S(){return S},start,levelUp};
 }
 </script>
