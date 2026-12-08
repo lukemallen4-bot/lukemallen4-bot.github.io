@@ -125,7 +125,7 @@ function size(){const r=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.cl
 new ResizeObserver(size).observe(cv);size();
 
 /* ---------- World constants ---------- */
-const SEG=200,RW=1000,CAMH=700,DEPTH=1/Math.tan(50*Math.PI/180),PZ=CAMH*DEPTH,DRAW=170,MAXV=SEG*58,LAPS=3,PTS=[10,8,6,4,2,1];
+const SEG=200,RW=1000,CAMH=800,DEPTH=1/Math.tan(50*Math.PI/180),PZ=820,/* chase camera: a few kart-lengths behind and above */DRAW=170,MAXV=SEG*58,LAPS=3,PTS=[10,8,6,4,2,1];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,pick=a=>a[Math.floor(Math.random()*a.length)];
 const ORD=n=>n+(n%100>10&&n%100<14?'th':{1:'st',2:'nd',3:'rd'}[n%10]||'th');
 
@@ -385,7 +385,7 @@ function stepRacer(r,dt,racing){
  if(lap>LAPS&&!r.fin){r.fin=true;r.finT=G.rt;G.finOrder.push(r);if(r.isP)playerFinished()}
  else if(r.isP&&!r.fin&&lap>r.lapShown){r.lapShown=lap;if(lap===LAPS){G.ban={txt:'Final lap!',t:0};sFinal()}else G.ban={txt:'Lap '+lap,t:0,sm:1}}
  if(!r.isP)aiItems(r,dt);
- if(r.isP&&off&&r.v>MAXV*.2&&Math.random()<.5)G.parts.push({x:W/2+(Math.random()-.5)*KX*.4,y:HZ+KY,vx:(Math.random()-.5)*80,vy:-Math.random()*60,life:.4,max:.4,r:2+Math.random()*3,col:TR.theme.grass[0]})}
+ if(r.isP&&off&&r.v>MAXV*.2&&Math.random()<.5)G.parts.push({x:W/2+(Math.random()-.5)*KX*.4,y:HZ+KY*CAMH*DEPTH/PZ,vx:(Math.random()-.5)*80,vy:-Math.random()*60,life:.4,max:.4,r:2+Math.random()*3,col:TR.theme.grass[0]})}
 function bumps(){const R=G.R;for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j],dd=b.d-a.d,dx=b.x-a.x;if(Math.abs(dd)>170||Math.abs(dx)>.3)continue;
  const ma=a.rc.stat.mass||1,mb=b.rc.stat.mass||1,push=(.3-Math.abs(dx)),s=dx>=0?1:-1;a.x-=s*push*mb/(ma+mb);b.x+=s*push*ma/(ma+mb);
  if(dd>0)a.v=Math.min(a.v,b.v*.97);else b.v=Math.min(b.v,a.v*.97);
@@ -440,7 +440,7 @@ function bubble(t,x,y,sz){ctx.font=`800 ${sz}px Nunito,sans-serif`;const tw=ctx.
 function drawThing(s,o){const sc=lerp(s.p1.screen.scale,s.p2.screen.scale,o.pct),bx=lerp(s.p1.screen.x,s.p2.screen.x,o.pct),by=lerp(s.p1.screen.y,s.p2.screen.y,o.pct);
  if(o.t==='h'){const S0=SP.kibble,w=S0.ww*sc*KX,h=w*S0.ar;img(S0.c,bx+sc*o.h.x*RW*KX-w/2,by-h,w,h,s.clip);return}
  if(o.t==='y'){const S0=SP.yarn,w=S0.ww*sc*KX,x=bx+sc*o.y.x*RW*KX,y=by-w*1.1;if(y>s.clip)return;ctx.save();ctx.translate(x,y+w/2);ctx.rotate(o.y.a);ctx.drawImage(S0.c,-w/2,-w/2,w,w);ctx.restore();return}
- const r=o.r;if(!r.isP&&G.mode!=='menu'&&r.d<ME.d-260)return;const S0=SP['k_'+r.id],w=S0.ww*sc*KX,h=w*S0.ar,x=bx+sc*r.x*RW*KX;if(w<2||x+w<0||x-w>W)return;
+ const r=o.r;if(!r.isP&&G.mode!=='menu'&&r.d<ME.d-PZ+180)return;const S0=SP['k_'+r.id],w=S0.ww*sc*KX,h=w*S0.ar,x=bx+sc*r.x*RW*KX;if(w<2||x+w<0||x-w>W)return;
  let y=by;if(r.isP&&G.mode!=='menu'){const off=Math.abs(r.x)>1.02;y+=Math.sin(G.t*40)*(off?3:r.v>MAXV*.3?.8:0)}
  const needClip=y>s.clip;if(needClip){ctx.save();ctx.beginPath();ctx.rect(0,0,W,s.clip);ctx.clip()}
  if(r.boost>0){for(const ex of[-.12,.12]){const fl=h*(.18+Math.random()*.12);ctx.fillStyle=Math.random()<.5?'#ffcc33':'#ff7a2e';ctx.beginPath();ctx.moveTo(x+ex*w-w*.04,y-h*.16);ctx.lineTo(x+ex*w+w*.04,y-h*.16);ctx.lineTo(x+ex*w,y-h*.16+fl);ctx.fill()}}
