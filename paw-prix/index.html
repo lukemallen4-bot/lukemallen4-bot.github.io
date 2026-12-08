@@ -67,6 +67,30 @@ h1{font-size:clamp(40px,12vw,58px);text-align:center;color:var(--red);text-shado
 .verdict{font-weight:800;background:var(--gold);color:#17213a;border-radius:12px;padding:10px;margin:8px 0}
 .how{font-size:15px;color:var(--soft);text-align:center;margin:10px 4px 0}
 .back{display:block;text-align:center;margin-top:10px;color:var(--red);font-weight:800}
+.lonly{display:none}
+/* Phone turned sideways: the race fills the screen and the cards go two-across */
+@media (orientation:landscape) and (max-height:540px){
+ .wrap{padding:0;max-width:none}
+ h1,.sub{display:none}
+ .lonly{display:block;margin:0!important;font-size:13px!important;color:var(--soft);font-weight:700}
+ .arena{height:100vh;height:100dvh;min-height:0;border:0;border-radius:0}
+ .ov{padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left))}
+ .card{padding:10px 14px 12px}
+ .card.wide{max-width:800px}
+ .card.wide .cols{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:center}
+ .card h2{font-size:26px}
+ .card h3{margin:4px 0;font-size:13px}
+ .card p{margin:3px 0;font-size:14px}
+ .rc{padding:4px 2px 3px;font-size:13px}.rc img{width:42px;height:42px}
+ .blurb{min-height:0;font-size:13px!important}
+ .chip{min-height:40px;padding:4px 9px;font-size:13px}
+ .btn{min-height:46px;font-size:18px;margin-top:8px;padding:6px 22px}
+ .btn.alt{min-height:42px;margin-top:6px}
+ .res{font-size:13px;margin:4px 0}.res td{padding:2px 4px}.res td img{width:22px;height:22px}.res td:first-child{font-size:14px}
+ .verdict{padding:8px;font-size:14px;margin:4px 0}
+ .stand{top:calc(58px + env(safe-area-inset-top))}.stand img{width:26px;height:26px}
+ .item{width:66px;height:66px;font-size:32px}
+}
 html:has(body.fs){overflow:hidden;overscroll-behavior:none}
 body.fs{overflow:hidden;overscroll-behavior:none;touch-action:none}
 body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-radius:0;z-index:20}
@@ -88,17 +112,21 @@ body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-r
     </div>
     <div class="stand" id="stand" aria-hidden="true"></div>
     <button class="item" id="bItem" aria-label="No item"><span id="itemIco"></span></button>
-    <div class="ov on" id="menu"><div class="card">
+    <div class="ov on" id="menu"><div class="card wide">
       <h2>Start your engines!</h2>
+      <p class="lonly">Best cup: <b id="hBest2">0</b></p>
+      <div class="cols"><div>
       <h3>Pick your racer</h3>
       <div class="grid" id="pickGrid"></div>
       <p class="blurb" id="pickBlurb"></p>
+      </div><div>
       <h3>Steering</h3>
       <div class="chips" id="steerChips"></div>
       <p class="tnote" id="tiltNote" hidden></p>
       <h3>Pick a race</h3>
       <div class="chips" id="modeChips"></div>
       <button class="btn" id="go">Let's race!</button>
+      </div></div>
     </div></div>
     <div class="ov" id="pause"><div class="card">
       <h2>Pit stop</h2>
@@ -106,15 +134,16 @@ body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-r
       <button class="btn" id="resume">Back to racing</button><br>
       <button class="btn alt" id="quit">Quit to menu</button>
     </div></div>
-    <div class="ov" id="results"><div class="card">
+    <div class="ov" id="results"><div class="card wide"><div class="cols"><div>
       <h2 id="rTitle">1st place!</h2>
       <p id="rSub"></p>
       <table class="res" id="rTable"></table>
+      </div><div>
       <div class="verdict" id="rVerdict" hidden></div>
       <div id="board"></div>
       <button class="btn" id="rNext">Next race</button><br>
       <button class="btn alt" id="rMenu">Menu</button>
-    </div></div>
+    </div></div></div></div>
   </div>
   <p class="how">Hold the left or right side of the screen to steer, or pick <b>Tilt phone</b> and steer like a wheel (hold the phone the way you like when you tap Let's race, and that becomes straight ahead). Your kart drives itself. Hold a long turn for a few seconds to charge a mini-turbo, then let go to zoom. Drive through the glowing boxes for items, tap the big button to use them, and grab bones to go a little faster. Keyboard: arrow keys to steer, space for items.</p>
   <a class="back" href="/">← Back to Dad's Arcade</a>
@@ -143,6 +172,7 @@ const RC=[
  {id:'jannet',name:'Jannet',kind:'bot',kart:'#8b95a3',line:'The Roomba. No driver, no fear. Shakes off hits faster.',stat:{spd:1.01,acc:.93,grip:1.04,tough:1,mass:1.2},say:'BEEP BEEP!'}
 ];
 const RCB=Object.fromEntries(RC.map(r=>[r.id,r]));
+const ZOOM={dog:['ZOOMIES!!','Squirrel?!','Gotta go fast!','Who let me out?!','Wheeee!'],cat:['3 a.m. zoomies!','Nyoom!','Can\'t catch me!','Zoomies, activated','Mrrrow-zoom!'],bot:['TURBO SUCTION','Zoomies.exe','Dust? GONE.','Max power mode']};
 const OUCH={dog:['Yelp!','Not the yarn!','Ow ow ow!'],cat:['MROW!','Rude!','Pfft!'],bot:['Bonk.','Error: ouch.','Rebooting...']};
 
 /* ---------- Items ---------- */
@@ -351,7 +381,7 @@ function updItem(){const r=ME,b=$('bItem');if(!r)return;const it=r.item?IT[r.ite
 function playerUse(){if(!G||G.mode!=='race'||G.paused||!ME.item||ME.spin>0)return;useItem(ME)}
 function say(r,t,d=1.2){r.say=t;r.sayT=d}
 function useItem(r){const it=r.item;r.item=null;const near=Math.abs(r.d-ME.d)<4000;
- if(it==='zoom'){r.boost=1.7;if(r.isP||near)sBoost();if(r.isP)haptic(30)}
+ if(it==='zoom'){r.boost=1.7;say(r,pick(ZOOM[r.rc.kind]),1.5);if(r.isP||near)sBoost();if(r.isP){haptic(30);G.ban={txt:'ZOOMIES!',t:0,sm:1}}}
  else if(it==='yarn'){let tg=null,bd=9000;for(const o of G.R){if(o===r)continue;const dd=o.d-r.d;if(dd>0&&dd<bd){bd=dd;tg=o}}G.Y.push({d:r.d+260,x:r.x,v:Math.max(r.v,MAXV*.8)+MAXV*.75,life:3.4,own:r,tg,a:0});if(r.isP||near)sThrow()}
  else if(it==='kibble'){G.HZ.push({z:mod(r.d-280),x:r.x});if(G.HZ.length>14)G.HZ.shift();if(r.isP||near)sDrop()}
  else if(it==='scare'){say(r,r.rc.say,1.4);if(r.isP||near)sSay(r.rc.kind);for(const o of G.R){if(o===r)continue;const dd=o.d-r.d;if(dd>-300&&dd<3200&&o.inv<=0){o.scared=1.4;say(o,'!!',1);if(o.isP){haptic(40);G.shake=.25}}}}
@@ -470,7 +500,7 @@ function drawThing(s,o){const sc=lerp(s.p1.screen.scale,s.p2.screen.scale,o.pct)
  if(r.isP&&r.dc>.8){const col=r.dc>1.6?'#ff9a2e':'#5cc8ff';for(const ex of[-.36,.36])for(let k=0;k<2;k++){G.parts.push({x:x+ex*w+(Math.random()-.5)*w*.08,y:y-h*.06,vx:(Math.random()-.5)*120-ex*200,vy:-Math.random()*90,life:.25,max:.25,r:1.5+Math.random()*2.5,col})}}
  if(r.scared>0&&!r.sayT){ctx.fillStyle='#fff';ctx.font=`${Math.max(10,w*.2)}px "Bowlby One",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('!!',x,y-h*1.02)}
  if(needClip)ctx.restore();
- if(r.sayT>0&&w>18)bubble(r.say,x,y-h*1.02,clamp(w*.12,10,15));
+ if(r.sayT>0&&w>18)bubble(r.say,x,y-h*1.02,clamp(w*.12,r.isP?14:10,16));
  else if(!r.isP&&w>30&&w<KX*.9){ctx.font=`800 ${clamp(w*.12,10,13)}px Nunito,sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=3;ctx.strokeStyle='#0d1426';ctx.strokeText(r.name,x,y-h*1.02);ctx.fillStyle='#fff';ctx.fillText(r.name,x,y-h*1.02)}}
 function draw(){const th=TR.theme;ctx.save();if(G.shake>0){const m=G.shake*14;ctx.translate((Math.random()-.5)*m,(Math.random()-.5)*m)}
  drawBG(th);
@@ -518,7 +548,7 @@ function showResults(){if($('results').classList.contains('on'))return;engine(fa
   $('rSub').textContent=`Last race: ${ORD(me)} on ${T.name}. Cup score ${score.toLocaleString()} (${G.pts[myId]} points × 100 + ${G.cupTreats} bones).`;
   $('rTable').innerHTML=st.map((r,i)=>`<tr class="${r.id===myId?'me':''}"><td>${ORD(i+1)}</td><td><img src="${FACE[r.id]}" alt=""> ${r.name}</td><td class="n">${G.pts[r.id]} pts</td></tr>`).join('');
   const v=$('rVerdict');v.hidden=false;v.textContent=pl===1?`${RCB[myId].name} takes home the Paw Prix Cup. The trophy goes on the windowsill next to Phoebe's barking spot.`:pl<=3?`On the podium! ${RCB[myId].name} gets a treat and a very proud head scratch.`:`${RCB[myId].name} finished the cup. Nobody got a license, but everybody had fun.`;
-  if(score>best){best=score;try{localStorage.setItem('pawBest',best)}catch(e){}$('hBest').textContent=best.toLocaleString()}
+  if(score>best){best=score;try{localStorage.setItem('pawBest',best)}catch(e){}$('hBest').textContent=$('hBest2').textContent=best.toLocaleString()}
   if(window.Arcade)Arcade.board($('board'),'paw-prix',score,`${ORD(pl)} in the cup as ${RCB[myId].name}`,score.toLocaleString());
   $('rNext').textContent='New cup';$('rNext').onclick=()=>{$('results').classList.remove('on');startGame()}}
  else{$('rTitle').textContent=me===1?'1st place!':ORD(me)+' place';
@@ -531,7 +561,7 @@ $('rMenu').addEventListener('click',showMenu);
 
 /* ---------- Loop ---------- */
 function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(W&&G){if(!G.paused)update(dt);draw()}requestAnimationFrame(loop)}
-$('hBest').textContent=best.toLocaleString();
+$('hBest').textContent=$('hBest2').textContent=best.toLocaleString();
 preview();renderMenu();standings(true);hud();requestAnimationFrame(loop);
 window.__paw={get G(){return G},get ME(){return ME},get TR(){return TR},startGame,useItem};
 }
