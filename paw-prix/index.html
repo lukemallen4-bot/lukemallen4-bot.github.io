@@ -50,6 +50,7 @@ h1{font-size:clamp(40px,12vw,58px);text-align:center;color:var(--red);text-shado
 .rc{border:3px solid transparent;background:var(--bg);color:var(--ink);border-radius:14px;padding:6px 3px 5px;cursor:pointer;font:800 14px Nunito,sans-serif;line-height:1.15}
 .rc img{width:58px;height:58px;display:block;margin:0 auto 2px}
 .rc[aria-pressed=true]{border-color:var(--gold);background:light-dark(#fff6d8,#3a3320)}
+.tnote{font-size:13px!important;color:var(--soft);font-weight:700;min-height:0;margin:6px 0 0!important}
 .blurb{min-height:42px;font-size:14px!important;color:var(--soft);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .chip{border:3px solid transparent;background:var(--bg);color:var(--ink);border-radius:12px;padding:6px 10px;cursor:pointer;font:800 14px Nunito,sans-serif;min-height:44px}
@@ -92,6 +93,9 @@ body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-r
       <h3>Pick your racer</h3>
       <div class="grid" id="pickGrid"></div>
       <p class="blurb" id="pickBlurb"></p>
+      <h3>Steering</h3>
+      <div class="chips" id="steerChips"></div>
+      <p class="tnote" id="tiltNote" hidden></p>
       <h3>Pick a race</h3>
       <div class="chips" id="modeChips"></div>
       <button class="btn" id="go">Let's race!</button>
@@ -112,7 +116,7 @@ body.fs .arena{position:fixed;inset:0;height:100%;min-height:0;border:0;border-r
       <button class="btn alt" id="rMenu">Menu</button>
     </div></div>
   </div>
-  <p class="how">Hold the left or right side of the screen to steer. Your kart drives itself. Hold a long turn for a few seconds to charge a mini-turbo, then let go to zoom. Drive through the glowing boxes for items, tap the big button to use them, and grab bones to go a little faster. Keyboard: arrow keys to steer, space for items.</p>
+  <p class="how">Hold the left or right side of the screen to steer, or pick <b>Tilt phone</b> and steer like a wheel (hold the phone the way you like when you tap Let's race, and that becomes straight ahead). Your kart drives itself. Hold a long turn for a few seconds to charge a mini-turbo, then let go to zoom. Drive through the glowing boxes for items, tap the big button to use them, and grab bones to go a little faster. Keyboard: arrow keys to steer, space for items.</p>
   <a class="back" href="/">← Back to Dad's Arcade</a>
 </main>
 <script src="/scores.js"></script>
@@ -281,7 +285,7 @@ let myId='peno',mode='cup';try{myId=localStorage.getItem('pawRacer')||'peno';mod
 if(!RCB[myId])myId='peno';
 let G=null,TR=null,ME=null,last=0;
 const mod=z=>((z%TR.L)+TR.L)%TR.L,wd=(a,b)=>{let d=mod(a-b);return d>TR.L/2?d-TR.L:d};
-function newRace(trackIdx){
+function newRace(trackIdx){recenter();
  TR=buildTrack(TRACKS[trackIdx]);
  const others=RC.filter(r=>r.id!==myId).sort(()=>Math.random()-.5),grid=[...others.slice(0,3),RCB[myId],...others.slice(3)];
  const race=G&&G.cup?G.cupIdx:0,sk=[.9,.92,.93,.95,.965].sort(()=>Math.random()-.5);
@@ -307,14 +311,31 @@ addEventListener('keydown',e=>{K[e.key]=1;if([' ','ArrowLeft','ArrowRight','Arro
  if(e.key==='p'||e.key==='P'||e.key==='Escape')setPause(!G.paused)});
 addEventListener('keyup',e=>{K[e.key]=0});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;ptr.clear()});
-function steerIn(){let l=K.ArrowLeft||K.a||K.A,r=K.ArrowRight||K.d||K.D;for(const v of ptr.values()){if(v<0)l=1;else r=1}return(r?1:0)-(l?1:0)}
+/* Tilt steering: phone held like a steering wheel. Straight ahead = how it was held at the start of the race. */
+let steerMode='tap';try{steerMode=localStorage.getItem('pawSteer')||'tap'}catch(e){}
+let tiltRaw=null,tiltZero=0;
+/* How far the screen's left-right edge is dipped, in degrees. Works held flat, tilted back or upright like a wheel. */
+function tiltOf(e){const R=Math.PI/180,b=e.beta*R,g=e.gamma*R,a=((screen.orientation&&screen.orientation.angle)??window.orientation??0);
+ const D=x=>Math.asin(clamp(x,-1,1))/R;
+ if(a===90)return D(Math.sin(b));if(a===-90||a===270)return -D(Math.sin(b));if(a===180)return -D(Math.sin(g)*Math.cos(b));return D(Math.sin(g)*Math.cos(b))}
+addEventListener('deviceorientation',e=>{if(e.gamma==null||e.beta==null)return;tiltRaw=tiltOf(e)});
+function recenter(){if(tiltRaw!==null)tiltZero=tiltRaw}
+function askTilt(){try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')return DeviceOrientationEvent.requestPermission().then(r=>r==='granted').catch(()=>false)}catch(e){return Promise.resolve(false)}return Promise.resolve(true)}
+function tiltNote(t){const n=$('tiltNote');n.hidden=!t;n.textContent=t||''}
+function setSteer(m){steerMode=m;try{localStorage.setItem('pawSteer',m)}catch(e){}renderMenu()}
+function chooseTilt(){askTilt().then(ok=>{if(!ok){setSteer('tap');tiltNote('Tilt needs motion access. If your iPhone asks, tap Allow. If it never asks, close and reopen the game, then try again.');return}
+ setSteer('tilt');tiltNote('Tilt is on. Hold the phone like a steering wheel.');setTimeout(()=>{if(steerMode==='tilt'&&tiltRaw===null){setSteer('tap');tiltNote("This device doesn't report tilt, so it's back on tap steering.")}},1200)})}
+function steerIn(){let l=K.ArrowLeft||K.a||K.A,r=K.ArrowRight||K.d||K.D;for(const v of ptr.values()){if(v<0)l=1;else r=1}
+ if(l||r)return(r?1:0)-(l?1:0);
+ if(steerMode==='tilt'&&tiltRaw!==null){let d=tiltRaw-tiltZero;if(d>180)d-=360;if(d<-180)d+=360;const dz=3,full=20;if(Math.abs(d)<dz)return 0;return Math.sign(d)*clamp((Math.abs(d)-dz)/(full-dz),0,1)}
+ return 0}
 $('bItem').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio();playerUse()});
 $('bItem').addEventListener('click',e=>{if(e.detail===0)playerUse()});
 
 /* ---------- Pause + full screen ---------- */
 function setPause(v){if(!G||G.mode==='menu'||$('results').classList.contains('on'))return;G.paused=v;$('pause').classList.toggle('on',v);engine(!v&&G.mode!=='menu')}
 $('bPause').addEventListener('click',()=>setPause(!G.paused));
-$('resume').addEventListener('click',()=>{audio();setPause(false)});
+$('resume').addEventListener('click',()=>{audio();recenter();setPause(false)});
 $('quit').addEventListener('click',()=>{engine(false);$('pause').classList.remove('on');showMenu()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
 const docEl=document.documentElement,nativeFS=()=>document.fullscreenElement||document.webkitFullscreenElement,isFS=()=>document.body.classList.contains('fs');
@@ -351,8 +372,9 @@ function aiSteer(r,seg,dt){r.lineT-=dt;if(r.lineT<=0){r.line=Math.random()*1.3-.
 function playerSteer(r,seg,dt){const sp=r.v/MAXV,s=steerIn();
  r.x+=s*dt*1.7*r.rc.stat.grip*Math.min(1,.25+sp*1.2);
  r.x-=dt*2*sp*seg.curve*.16*(r.dc>.3?.7:1);r.sv=s;
- if(s!==0&&s===r.dDir&&sp>.55&&Math.abs(r.x)<1.05)r.dc+=dt;
- else{if(r.dc>1.6){r.boost=Math.max(r.boost,1.1);sBoost();haptic(35);G.ban={txt:'Super turbo!',t:0,sm:1}}else if(r.dc>.8){r.boost=Math.max(r.boost,.6);sBoost();haptic(20)}r.dc=0;r.dDir=s}}
+ const sd=Math.abs(s)>.6?Math.sign(s):0;
+ if(sd!==0&&sd===r.dDir&&sp>.55&&Math.abs(r.x)<1.05)r.dc+=dt;
+ else{if(r.dc>1.6){r.boost=Math.max(r.boost,1.1);sBoost();haptic(35);G.ban={txt:'Super turbo!',t:0,sm:1}}else if(r.dc>.8){r.boost=Math.max(r.boost,.6);sBoost();haptic(20)}r.dc=0;r.dDir=sd}}
 function aiItems(r,dt){if(!r.item||r.spin>0)return;r.useT-=dt;if(r.useT>0)return;const ahead=G.R.some(o=>o!==r&&o.d-r.d>0&&o.d-r.d<5000),behind=G.R.some(o=>o!==r&&r.d-o.d>0&&r.d-o.d<2200),close=G.R.some(o=>o!==r&&o.d-r.d>0&&o.d-r.d<2600);
  const it=r.item,late=r.useT<-6;if(late||(it==='zoom'&&Math.abs(segAt(r.d).curve)<2)||(it==='yarn'&&ahead)||(it==='kibble'&&behind)||(it==='scare'&&close))useItem(r)}
 function pickups(r,d0,d1){const a=Math.floor(d0/SEG),b=Math.floor(d1/SEG);for(let i=a;i<=b;i++){const s=TR.segs[((i%TR.N)+TR.N)%TR.N];for(const o of s.sprites){if(o.on!==true||Math.abs(o.x-r.x)>.24)continue;
@@ -477,12 +499,14 @@ function bigText(t,y,sz,col,a=1){ctx.save();ctx.globalAlpha=clamp(a,0,1);ctx.fon
 /* ---------- Menus + results ---------- */
 function showMenu(){exitFS();preview();renderMenu();$('menu').classList.add('on');$('results').classList.remove('on');standings(true)}
 function renderMenu(){$('pickGrid').innerHTML=RC.map(r=>`<button class="rc" type="button" data-id="${r.id}" aria-pressed="${r.id===myId}"><img src="${FACE[r.id]}" alt="">${r.name}</button>`).join('');
+ $('steerChips').innerHTML=[['tap','👆 Tap sides'],['tilt','📱 Tilt phone']].map(([v,l])=>`<button class="chip" type="button" data-s="${v}" aria-pressed="${steerMode===v}">${l}</button>`).join('');
  $('pickBlurb').textContent=RCB[myId].line;
  const M=[['cup','🏆 Paw Prix Cup (3 races)'],...TRACKS.map((t,i)=>[String(i),t.name])];
  $('modeChips').innerHTML=M.map(([v,l])=>`<button class="chip" type="button" data-m="${v}" aria-pressed="${mode===v}">${l}</button>`).join('')}
 $('pickGrid').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;audio();myId=b.dataset.id;try{localStorage.setItem('pawRacer',myId)}catch(x){}tone(700,.06,'sine',.06);renderMenu();preview();standings(true)});
 $('modeChips').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;try{localStorage.setItem('pawMode',mode)}catch(x){}renderMenu();preview()});
-$('go').addEventListener('click',startGame);
+$('steerChips').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;audio();if(b.dataset.s==='tilt')chooseTilt();else{setSteer('tap');tiltNote('')}});
+$('go').addEventListener('click',()=>{if(steerMode==='tilt'&&tiltRaw===null)askTilt();startGame()});
 function finalOrder(){const rest=G.R.filter(r=>!r.fin).sort((a,b)=>b.d-a.d);return[...G.finOrder,...rest]}
 const fmt=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return m+':'+s};
 function showResults(){if($('results').classList.contains('on'))return;engine(false);const ord=finalOrder(),me=ord.indexOf(ME)+1,T=TRACKS[G.trackIdx];
